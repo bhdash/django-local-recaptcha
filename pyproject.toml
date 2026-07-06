@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "django-server-captcha"
+version = "1.0.0"
+description = "Fully server-side captcha for Django — math, image, and word challenges with zero external API calls."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [
+    { name = "BHDASH", email = "beh.ash125@gmail.com" },
+]
+keywords = ["django", "captcha", "security", "server-side"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 6.0",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Security",
+]
+dependencies = [
+    "django>=4.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/yourname/django-server-captcha"
+Repository = "https://github.com/yourname/django-server-captcha"
+Issues = "https://github.com/yourname/django-server-captcha/issues"
+
+[tool.setuptools.packages.find]
+include = ["captcha*"]
+
+[tool.setuptools.package-data]
+captcha = ["templates/**/*.html"]

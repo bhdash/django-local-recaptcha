@@ -14,10 +14,21 @@
       background: #fff; border-radius: 12px; padding: 24px;
       margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
-    .captcha-card h2 {
-      font-size: 1.1rem; margin-bottom: 16px; color: #333;
-      border-bottom: 2px solid #e0e0e0; padding-bottom: 8px;
+    .captcha-header {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-bottom: 16px;
     }
+    .captcha-header h2 { font-size: 1.1rem; color: #333; margin: 0; }
+
+    .refresh-btn {
+      background: none; border: none; cursor: pointer; padding: 4px;
+      border-radius: 6px; transition: background 0.15s, transform 0.3s;
+      display: flex; align-items: center; justify-content: center;
+      color: #6b7280; font-size: 1.1rem;
+    }
+    .refresh-btn:hover { background: #f3f4f6; color: #2563eb; }
+    .refresh-btn.spinning svg { animation: spin 0.5s ease; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     .image-grid {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
@@ -57,6 +68,11 @@
       text-decoration: line-through;
     }
     .challenge-text { font-weight: 600; margin-bottom: 8px; }
+
+    .refresh-icon {
+      width: 18px; height: 18px; stroke: currentColor; stroke-width: 2;
+      fill: none; stroke-linecap: round; stroke-linejoin: round;
+    }
   </style>
 </head>
 <body>
@@ -68,8 +84,13 @@
 
       {# ── Math Captcha ── #}
       <div class="captcha-card">
-        <h2>1. Math Captcha</h2>
-        <p style="margin-bottom: 8px; font-size: 1.3rem; font-weight: bold;">
+        <div class="captcha-header">
+          <h2>1. Math Captcha</h2>
+          <button type="button" class="refresh-btn" onclick="refreshCaptcha('math')" title="Get new challenge">
+            <svg class="refresh-icon" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg>
+          </button>
+        </div>
+        <p id="math-display" style="margin-bottom: 8px; font-size: 1.3rem; font-weight: bold;">
           {{ math_display }}
         </p>
         {{ math_form.answer }}
@@ -78,8 +99,13 @@
 
       {# ── Image Captcha ── #}
       <div class="captcha-card">
-        <h2>2. Image Captcha</h2>
-        <p class="challenge-text">{{ image_challenge }}</p>
+        <div class="captcha-header">
+          <h2>2. Image Captcha</h2>
+          <button type="button" class="refresh-btn" onclick="refreshCaptcha('image')" title="Get new challenge">
+            <svg class="refresh-icon" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg>
+          </button>
+        </div>
+        <p id="image-challenge" class="challenge-text">{{ image_challenge }}</p>
         {{ image_form.selected }}
         {{ image_form.selected.errors }}
         <div class="image-grid" id="image-grid">
@@ -94,9 +120,14 @@
 
       {# ── Word Captcha ── #}
       <div class="captcha-card">
-        <h2>3. Word Captcha</h2>
+        <div class="captcha-header">
+          <h2>3. Word Captcha</h2>
+          <button type="button" class="refresh-btn" onclick="refreshCaptcha('word')" title="Get new challenge">
+            <svg class="refresh-icon" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg>
+          </button>
+        </div>
         <p style="margin-bottom: 4px;">This word is reversed — type it correctly:</p>
-        <span class="word-hint">{{ word_display }}</span>
+        <span id="word-display" class="word-hint">{{ word_display }}</span>
         {{ word_form.word }}
         {{ word_form.word.errors }}
       </div>
@@ -108,11 +139,12 @@
   <script>
     const grid = document.getElementById('image-grid');
     const hiddenInput = document.getElementById('image-captcha-selected');
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
+    // ── image grid selection ────────────────────────────────
     grid.addEventListener('change', function(e) {
       if (e.target.classList.contains('img-checkbox')) {
-        const label = e.target.closest('label');
-        label.classList.toggle('selected', e.target.checked);
+        e.target.closest('label').classList.toggle('selected', e.target.checked);
         updateHidden();
       }
     });
@@ -130,7 +162,45 @@
       const checked = [...document.querySelectorAll('.img-checkbox:checked')];
       hiddenInput.value = checked.map(cb => cb.value).join(',');
     }
-    updateHidden();
+
+    // ── refresh captcha ─────────────────────────────────────
+    function refreshCaptcha(type) {
+      const btn = event.currentTarget;
+      btn.classList.add('spinning');
+      setTimeout(() => btn.classList.remove('spinning'), 500);
+
+      const form = new FormData();
+      form.append('type', type);
+
+      fetch("{% url 'captcha_refresh' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken },
+        body: form,
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (!data.ok) return;
+
+          if (type === 'math') {
+            document.getElementById('math-display').textContent = data.display;
+            document.querySelector('input[name="answer"]').value = '';
+
+          } else if (type === 'image') {
+            document.getElementById('image-challenge').textContent = data.challenge;
+            hiddenInput.value = '';
+            grid.innerHTML = data.images.map((img, i) =>
+              '<label data-index="' + i + '" tabindex="0">' +
+              '<input type="checkbox" class="img-checkbox" value="' + i + '">' +
+              img.svg +
+              '</label>'
+            ).join('');
+
+          } else if (type === 'word') {
+            document.getElementById('word-display').textContent = data.display;
+            document.querySelector('input[name="word"]').value = '';
+          }
+        });
+    }
   </script>
 </body>
 </html>
