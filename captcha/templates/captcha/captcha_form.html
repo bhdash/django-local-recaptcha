@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server-Side Captcha Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f0f2f5; padding: 40px 20px; }
+    .container { max-width: 700px; margin: 0 auto; }
+    h1 { text-align: center; margin-bottom: 30px; color: #1a1a2e; }
+
+    .captcha-card {
+      background: #fff; border-radius: 12px; padding: 24px;
+      margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .captcha-card h2 {
+      font-size: 1.1rem; margin-bottom: 16px; color: #333;
+      border-bottom: 2px solid #e0e0e0; padding-bottom: 8px;
+    }
+
+    .image-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      max-width: 280px; margin: 12px 0;
+    }
+    .image-grid label {
+      border: 3px solid #ddd; border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      padding: 4px; transition: border-color 0.15s;
+    }
+    .image-grid label.selected {
+      border-color: #2563eb; background: #eff6ff;
+    }
+    .image-grid input[type="checkbox"] { display: none; }
+
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 10px 14px; font-size: 1rem;
+      border: 2px solid #d1d5db; border-radius: 8px; outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #2563eb; }
+
+    .errorlist { list-style: none; color: #dc2626; font-size: 0.85rem; margin: 6px 0; }
+    .errorlist li::before { content: "⚠ "; }
+
+    button[type="submit"] {
+      width: 100%; padding: 14px; font-size: 1.1rem; font-weight: 600;
+      background: #2563eb; color: #fff; border: none; border-radius: 10px;
+      cursor: pointer; transition: background 0.15s;
+    }
+    button[type="submit"]:hover { background: #1d4ed8; }
+
+    .word-hint {
+      font-family: monospace; font-size: 1.4rem; letter-spacing: 4px;
+      background: #f8f9fa; padding: 10px 16px; border-radius: 8px;
+      display: inline-block; margin-bottom: 8px; color: #555;
+      text-decoration: line-through;
+    }
+    .challenge-text { font-weight: 600; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧩 Server-Side Captcha Demo</h1>
+
+    <form method="post">
+      {% csrf_token %}
+
+      {# ── Math Captcha ── #}
+      <div class="captcha-card">
+        <h2>1. Math Captcha</h2>
+        <p style="margin-bottom: 8px; font-size: 1.3rem; font-weight: bold;">
+          {{ math_display }}
+        </p>
+        {{ math_form.answer }}
+        {{ math_form.answer.errors }}
+      </div>
+
+      {# ── Image Captcha ── #}
+      <div class="captcha-card">
+        <h2>2. Image Captcha</h2>
+        <p class="challenge-text">{{ image_challenge }}</p>
+        {{ image_form.selected }}
+        {{ image_form.selected.errors }}
+        <div class="image-grid" id="image-grid">
+          {% for img in images %}
+            <label data-index="{{ forloop.counter0 }}" tabindex="0">
+              <input type="checkbox" class="img-checkbox" value="{{ forloop.counter0 }}">
+              {{ img.svg|safe }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      {# ── Word Captcha ── #}
+      <div class="captcha-card">
+        <h2>3. Word Captcha</h2>
+        <p style="margin-bottom: 4px;">This word is reversed — type it correctly:</p>
+        <span class="word-hint">{{ word_display }}</span>
+        {{ word_form.word }}
+        {{ word_form.word.errors }}
+      </div>
+
+      <button type="submit">Submit</button>
+    </form>
+  </div>
+
+  <script>
+    const grid = document.getElementById('image-grid');
+    const hiddenInput = document.getElementById('image-captcha-selected');
+
+    grid.addEventListener('change', function(e) {
+      if (e.target.classList.contains('img-checkbox')) {
+        const label = e.target.closest('label');
+        label.classList.toggle('selected', e.target.checked);
+        updateHidden();
+      }
+    });
+
+    grid.addEventListener('keydown', function(e) {
+      if (e.target.closest('label') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        const cb = e.target.closest('label').querySelector('.img-checkbox');
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change'));
+      }
+    });
+
+    function updateHidden() {
+      const checked = [...document.querySelectorAll('.img-checkbox:checked')];
+      hiddenInput.value = checked.map(cb => cb.value).join(',');
+    }
+    updateHidden();
+  </script>
+</body>
+</html>
